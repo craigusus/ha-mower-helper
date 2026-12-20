@@ -143,7 +143,7 @@ While Hibernation is on:
 - No calendar placeholder is created
 - `binary_sensor.mower_ok_to_mow` is `off`, and Can I Mow? replies with the block reason
 
-When Hibernation is switched on, automation 24 records the time in `input_datetime.mower_hibernation_since`. `sensor.mower_next_scheduled` and `sensor.mower_block_reason` then show `Hibernating since 20 Dec`.
+When Hibernation is switched on, the read-only `sensor.mower_hibernation_since` records the time. `sensor.mower_next_scheduled` and `sensor.mower_block_reason` then show `Hibernating since 20 Dec`.
 
 Unlike Holiday Mode, which assumes the mower is still online and only pauses the schedule, Hibernation also blocks manual mows and silences notifications. Hibernation takes priority over Holiday Mode in the status sensors.
 
@@ -214,6 +214,7 @@ Use these read-only template sensors on cards instead of the raw input helpers:
 | `sensor.mower_last_rain_formatted` | `11:45 Fri 28 Mar` | Last detected rain time |
 | `sensor.mower_block_reason` | `Post-rain lockout — 45 min ago, dry by 13:45` | Why mowing is currently blocked (or "OK to mow"); shows `Hibernating since D Mon` when hibernation is on; shows `Outside mowing hours` when outside the configured start/end window; shows `OK to mow — no RTK fix` when GPS positioning is degraded; shows `Visual positioning error` when camera positioning is bad; shows `OK to mow — no visual positioning signal` when visual signal is absent |
 | `binary_sensor.mower_ok_to_mow` | `on` / `off` | All conditions met or not |
+| `sensor.mower_hibernation_since` | `2026-12-20T10:15:00+00:00` | When Hibernation was last switched on (timestamp, read-only) |
 
 ---
 
@@ -258,4 +259,3 @@ The following are outside the control of this package and depend on the Mammotio
 | 21 | Mower - Reboot BLE Proxy on GATT Error | Reboots the ESPHome Bluetooth proxy when a stale GATT handle error is detected — triggers on `WARNING` from `pymammotion.transport.ble` (patched fork) or `ERROR` from `pymammotion.messaging.command_queue` (upstream); 10-minute cooldown prevents repeated reboots |
 | 22 | Mower - Update Config from GitHub | Downloads `mower_helpers.yaml` from the URL in `mower_update_command` secret and reloads all HA config sections without a full restart |
 | 23 | Mower - Cancel and Return | Cancels the current mower task via `button.dave_iii_cancel_current_task`, waits 5 seconds, then docks |
-| 24 | Mower - Track Hibernation Start | Records when Hibernation is switched on in `input_datetime.mower_hibernation_since` |

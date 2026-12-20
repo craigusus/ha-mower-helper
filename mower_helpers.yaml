@@ -134,11 +134,6 @@ input_datetime:
     has_date: true
     has_time: true
 
-  mower_hibernation_since:
-    name: "Mower - Hibernation Since"
-    has_date: true
-    has_time: true
-
 input_number:
   mower_drying_window:
     name: "Mower - Drying Window"
@@ -165,6 +160,20 @@ input_text:
 # TEMPLATE SENSORS
 # -----------------------------------------------------------------------------
 template:
+  # Records when Hibernation is switched on. Trigger-based, so it is read-only
+  # and keeps its value through restarts and config reloads.
+  - trigger:
+      - trigger: state
+        entity_id: input_boolean.mower_hibernation
+        from: "off"
+        to: "on"
+    sensor:
+      - name: "Mower Hibernation Since"
+        unique_id: mower_hibernation_since
+        icon: mdi:snowflake
+        device_class: timestamp
+        state: "{{ now().isoformat() }}"
+
   - sensor:
       - name: "Mower Mow Days"
         unique_id: mower_mow_days
@@ -240,7 +249,7 @@ template:
           {% set dry_at = (last_rain_ts + 7200) | timestamp_custom('%H:%M') if last_rain_ts > 0 else '' %}
           {% set drying_window_s = states('input_number.mower_drying_window') | float(4) * 3600 %}
           {% set recent_rain = last_rain_ts > 0 and (now().timestamp() - last_rain_ts) < drying_window_s %}
-          {% set hib_ts = states('input_datetime.mower_hibernation_since') | as_timestamp(0) %}
+          {% set hib_ts = states('sensor.mower_hibernation_since') | as_timestamp(0) %}
           {% if is_state('input_boolean.mower_hibernation', 'on') %}
             Hibernating{{ ' since ' ~ (hib_ts | timestamp_custom('%-d %b')) if hib_ts > 0 else '' }}
           {% elif is_state('sensor.dave_iii_last_error_code', '1415') %}
@@ -279,7 +288,7 @@ template:
         unique_id: mower_next_scheduled
         icon: mdi:calendar-clock
         state: >
-          {% set hib_ts = states('input_datetime.mower_hibernation_since') | as_timestamp(0) %}
+          {% set hib_ts = states('sensor.mower_hibernation_since') | as_timestamp(0) %}
           {% if is_state('input_boolean.mower_hibernation', 'on') %}
             Hibernating{{ ' since ' ~ (hib_ts | timestamp_custom('%-d %b')) if hib_ts > 0 else '' }}
           {% elif is_state('input_boolean.mower_holiday_mode', 'on') %}
@@ -1506,31 +1515,3 @@ automation:
       - action: lawn_mower.dock
         target:
           entity_id: lawn_mower.dave_iii
-
-
-  # ---------------------------------------------------------------------------
-  # 24. TRACK HIBERNATION START
-  # Records when Hibernation is switched on, so the dashboard can show
-  # "Hibernating since ...". The helper's own last_changed resets on restart,
-  # so it can't be used for this.
-  # ---------------------------------------------------------------------------
-  - alias: "Mower - Track Hibernation Start"
-    id: mower_track_hibernation_start
-    triggers:
-      - trigger: state
-        entity_id: input_boolean.mower_hibernation
-        from: "off"
-        to: "on"
-    actions:
-      - action: system_log.write
-        data:
-          level: warning
-          message: >
-            MOWER | Hibernation | STARTED |
-            state={{ states('lawn_mower.dave_iii') }}
-            battery={{ states('sensor.dave_iii_battery') }}%
-      - action: input_datetime.set_datetime
-        target:
-          entity_id: input_datetime.mower_hibernation_since
-        data:
-          datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"

@@ -115,6 +115,7 @@ All automated and calendar triggers check these conditions before mowing:
 | Soil moisture | < 70% (`sensor.gw2000a_soil_moisture_3`) |
 | Battery | > 20% |
 | Error code | Not 1415 (Mammotion empty path error) |
+| Hibernation | `input_boolean.mower_hibernation` is off |
 | Visual positioning | Not `SIGNAL_BAD` |
 
 The **drying window** (`input_number.mower_drying_window`, default 4 h) controls how long after the last detected rain the drying/humidity checks remain active. Set to 0 to disable them entirely; set to 8 for a longer post-rain restriction on poor drying days.
@@ -128,6 +129,23 @@ Wind speed thresholds assume **mph**. 4.5 mph ≈ 2 m/s (light breeze).
 Toggle `input_boolean.mower_holiday_mode` to pause all scheduled and calendar-triggered mowing. Mow Now and Can I Mow? are not affected.
 
 When Holiday Mode is on, `sensor.mower_next_scheduled` displays "Holiday Mode" instead of the next scheduled time.
+
+---
+
+## Hibernation
+
+Toggle `input_boolean.mower_hibernation` on when the mower is put away for winter (powered off or stored indoors), and off again when it goes back out.
+
+While Hibernation is on:
+- No mowing of any kind: scheduled, retry, calendar, Mow Now and Can I Mow? confirmation are all blocked
+- All Discord notifications from the mower (started, completed, aborted, left dock, error, paused, blade maintenance) are suppressed, so an offline or `unavailable` mower doesn't cause alerts
+- The BLE proxy reboot automation (21) is disabled
+- No calendar placeholder is created
+- `binary_sensor.mower_ok_to_mow` is `off`, and Can I Mow? replies with the block reason
+
+When Hibernation is switched on, automation 24 records the time in `input_datetime.mower_hibernation_since`. `sensor.mower_next_scheduled` and `sensor.mower_block_reason` then show `Hibernating since 20 Dec`.
+
+Unlike Holiday Mode, which assumes the mower is still online and only pauses the schedule, Hibernation also blocks manual mows and silences notifications. Hibernation takes priority over Holiday Mode in the status sensors.
 
 ---
 
@@ -174,7 +192,7 @@ Two types of events are written to the calendar configured via `!secret mower_ca
 | Event | When created |
 |---|---|
 | "Dave III Mowed" | When mowing completes — uses stored start time and actual end time |
-| "Dave III - Mow Scheduled" | Next scheduled mow placeholder (2-hour window), updated on startup, midnight, after each mow, and when Holiday Mode is toggled |
+| "Dave III - Mow Scheduled" | Next scheduled mow placeholder (2-hour window), updated on startup, midnight, after each mow, and when Holiday Mode or Hibernation is toggled |
 
 > **Note:** `calendar.update_event` is not available in this HA instance. The mowing event is created once on completion with exact times rather than being updated from a placeholder.
 
@@ -188,13 +206,13 @@ Use these read-only template sensors on cards instead of the raw input helpers:
 
 | Sensor | Example value | Description |
 |---|---|---|
-| `sensor.mower_next_scheduled` | `09:30 Tue 1 Apr` | Next scheduled mow time (human-readable); shows `Retrying — today until HH:MM` while retries are active; shows `Holiday Mode` when holiday mode is on; shows `Skipping today` when Do Not Mow Today is on |
+| `sensor.mower_next_scheduled` | `09:30 Tue 1 Apr` | Next scheduled mow time (human-readable); shows `Retrying — today until HH:MM` while retries are active; shows `Hibernating since D Mon` when hibernation is on; shows `Holiday Mode` when holiday mode is on; shows `Skipping today` when Do Not Mow Today is on |
 | `sensor.mower_next_scheduled_iso` | `2026-04-10T09:30:00` | Next scheduled mow time (ISO format, for TimeFlow Card) |
 | `sensor.mower_estimated_finish` | `2026-04-08T11:45:00` | Estimated mow finish time based on `sensor.dave_iii_time_left` (ISO format, only set while mowing) |
 | `sensor.mower_last_completed_formatted` | `14:22 Sat 29 Mar` | Last completed mow time (human-readable) |
 | `sensor.mower_last_completed_iso` | `2026-03-29T14:22:00` | Last completed mow time (ISO format, for TimeFlow Card) |
 | `sensor.mower_last_rain_formatted` | `11:45 Fri 28 Mar` | Last detected rain time |
-| `sensor.mower_block_reason` | `Post-rain lockout — 45 min ago, dry by 13:45` | Why mowing is currently blocked (or "OK to mow"); shows `Outside mowing hours` when outside the configured start/end window; shows `OK to mow — no RTK fix` when GPS positioning is degraded; shows `Visual positioning error` when camera positioning is bad; shows `OK to mow — no visual positioning signal` when visual signal is absent |
+| `sensor.mower_block_reason` | `Post-rain lockout — 45 min ago, dry by 13:45` | Why mowing is currently blocked (or "OK to mow"); shows `Hibernating since D Mon` when hibernation is on; shows `Outside mowing hours` when outside the configured start/end window; shows `OK to mow — no RTK fix` when GPS positioning is degraded; shows `Visual positioning error` when camera positioning is bad; shows `OK to mow — no visual positioning signal` when visual signal is absent |
 | `binary_sensor.mower_ok_to_mow` | `on` / `off` | All conditions met or not |
 
 ---
@@ -240,3 +258,4 @@ The following are outside the control of this package and depend on the Mammotio
 | 21 | Mower - Reboot BLE Proxy on GATT Error | Reboots the ESPHome Bluetooth proxy when a stale GATT handle error is detected — triggers on `WARNING` from `pymammotion.transport.ble` (patched fork) or `ERROR` from `pymammotion.messaging.command_queue` (upstream); 10-minute cooldown prevents repeated reboots |
 | 22 | Mower - Update Config from GitHub | Downloads `mower_helpers.yaml` from the URL in `mower_update_command` secret and reloads all HA config sections without a full restart |
 | 23 | Mower - Cancel and Return | Cancels the current mower task via `button.dave_iii_cancel_current_task`, waits 5 seconds, then docks |
+| 24 | Mower - Track Hibernation Start | Records when Hibernation is switched on in `input_datetime.mower_hibernation_since` |

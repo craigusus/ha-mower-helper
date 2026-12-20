@@ -40,6 +40,10 @@ input_boolean:
     name: "Mower - Holiday Mode"
     icon: mdi:airplane
 
+  mower_hibernation:
+    name: "Mower - Hibernation"
+    icon: mdi:snowflake
+
   mower_day_mon:
     name: "Mower - Monday"
     icon: mdi:calendar-week
@@ -130,6 +134,11 @@ input_datetime:
     has_date: true
     has_time: true
 
+  mower_hibernation_since:
+    name: "Mower - Hibernation Since"
+    has_date: true
+    has_time: true
+
 input_number:
   mower_drying_window:
     name: "Mower - Drying Window"
@@ -208,7 +217,10 @@ template:
           {# --- Visual positioning --- #}
           {% set good_visual = not is_state('sensor.dave_iii_visual_positioning_status', 'SIGNAL_BAD') %}
 
-          {{ not_raining and low_rain_rate and post_rain_ok and low_precip_prob and drying_ok and soil_ok and battery_ok and no_critical_error and good_visual }}
+          {# --- Hibernation (mower stored for winter) --- #}
+          {% set not_hibernating = not is_state('input_boolean.mower_hibernation', 'on') %}
+
+          {{ not_hibernating and not_raining and low_rain_rate and post_rain_ok and low_precip_prob and drying_ok and soil_ok and battery_ok and no_critical_error and good_visual }}
 
   - sensor:
       - name: "Mower Block Reason"
@@ -228,7 +240,10 @@ template:
           {% set dry_at = (last_rain_ts + 7200) | timestamp_custom('%H:%M') if last_rain_ts > 0 else '' %}
           {% set drying_window_s = states('input_number.mower_drying_window') | float(4) * 3600 %}
           {% set recent_rain = last_rain_ts > 0 and (now().timestamp() - last_rain_ts) < drying_window_s %}
-          {% if is_state('sensor.dave_iii_last_error_code', '1415') %}
+          {% set hib_ts = states('input_datetime.mower_hibernation_since') | as_timestamp(0) %}
+          {% if is_state('input_boolean.mower_hibernation', 'on') %}
+            Hibernating{{ ' since ' ~ (hib_ts | timestamp_custom('%-d %b')) if hib_ts > 0 else '' }}
+          {% elif is_state('sensor.dave_iii_last_error_code', '1415') %}
             Hardware error 1415 — check mower
           {% elif is_state('sensor.dave_iii_visual_positioning_status', 'SIGNAL_BAD') %}
             Visual positioning error — check camera
@@ -264,7 +279,10 @@ template:
         unique_id: mower_next_scheduled
         icon: mdi:calendar-clock
         state: >
-          {% if is_state('input_boolean.mower_holiday_mode', 'on') %}
+          {% set hib_ts = states('input_datetime.mower_hibernation_since') | as_timestamp(0) %}
+          {% if is_state('input_boolean.mower_hibernation', 'on') %}
+            Hibernating{{ ' since ' ~ (hib_ts | timestamp_custom('%-d %b')) if hib_ts > 0 else '' }}
+          {% elif is_state('input_boolean.mower_holiday_mode', 'on') %}
             Holiday Mode
           {% elif is_state('input_boolean.mower_do_not_mow_today', 'on') %}
             Skipping today
@@ -303,7 +321,7 @@ template:
           {% endif %}
         attributes:
           iso: >
-            {% if is_state('input_boolean.mower_holiday_mode', 'on') or is_state('input_boolean.mower_do_not_mow_today', 'on') %}
+            {% if is_state('input_boolean.mower_hibernation', 'on') or is_state('input_boolean.mower_holiday_mode', 'on') or is_state('input_boolean.mower_do_not_mow_today', 'on') %}
               unknown
             {% else %}
               {% set mow_days = states('sensor.mower_mow_days') | from_json([]) %}
@@ -389,6 +407,9 @@ automation:
       - trigger: time
         at: input_datetime.mower_start_time
     conditions:
+      - condition: state
+        entity_id: input_boolean.mower_hibernation
+        state: "off"
       - condition: template
         value_template: >
           {{ now().weekday() in (states('sensor.mower_mow_days') | from_json([])) }}
@@ -453,6 +474,9 @@ automation:
       - trigger: time_pattern
         minutes: "/30"
     conditions:
+      - condition: state
+        entity_id: input_boolean.mower_hibernation
+        state: "off"
       - condition: template
         value_template: >
           {{ now().weekday() in (states('sensor.mower_mow_days') | from_json([])) or is_state('input_boolean.mower_calendar_mow_requested', 'on') }}
@@ -589,6 +613,9 @@ automation:
       - trigger: state
         entity_id: input_button.mower_mow_now
     conditions:
+      - condition: state
+        entity_id: input_boolean.mower_hibernation
+        state: "off"
       - condition: state
         entity_id: binary_sensor.gw2000a_rain_state_piezo
         state: "off"
@@ -743,6 +770,10 @@ automation:
         event_type: mobile_app_notification_action
         event_data:
           action: MOWER_CONFIRM_MOW
+    conditions:
+      - condition: state
+        entity_id: input_boolean.mower_hibernation
+        state: "off"
     actions:
       - action: system_log.write
         data:
@@ -815,6 +846,9 @@ automation:
         from: "docked"
         not_to: "unavailable"
     conditions:
+      - condition: state
+        entity_id: input_boolean.mower_hibernation
+        state: "off"
       - condition: template
         value_template: >
           {{ trigger.to_state.state not in ['mowing', 'returning'] }}
@@ -852,6 +886,10 @@ automation:
         entity_id: lawn_mower.dave_iii
         to: "mowing"
         for: "00:00:30"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.mower_hibernation
+        state: "off"
     actions:
       - action: system_log.write
         data:
@@ -882,6 +920,9 @@ automation:
         entity_id: lawn_mower.dave_iii
         to: "docked"
     conditions:
+      - condition: state
+        entity_id: input_boolean.mower_hibernation
+        state: "off"
       - condition: template
         value_template: >
           {% set last = states('input_datetime.mower_last_completed') %}
@@ -928,6 +969,9 @@ automation:
         entity_id: lawn_mower.dave_iii
         to: "docked"
     conditions:
+      - condition: state
+        entity_id: input_boolean.mower_hibernation
+        state: "off"
       - condition: template
         value_template: >
           {% set started = states('input_datetime.mower_started_at') | as_timestamp(0) %}
@@ -973,6 +1017,10 @@ automation:
       - trigger: state
         entity_id: lawn_mower.dave_iii
         to: "error"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.mower_hibernation
+        state: "off"
     actions:
       - action: system_log.write
         data:
@@ -1003,6 +1051,10 @@ automation:
         entity_id: lawn_mower.dave_iii
         to: "paused"
         from: "mowing"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.mower_hibernation
+        state: "off"
     actions:
       - action: system_log.write
         data:
@@ -1103,6 +1155,8 @@ automation:
         to: "docked"
       - trigger: state
         entity_id: input_boolean.mower_holiday_mode
+      - trigger: state
+        entity_id: input_boolean.mower_hibernation
     actions:
       - action: system_log.write
         data:
@@ -1111,10 +1165,14 @@ automation:
             MOWER | Sync Calendar Placeholder | TRIGGERED |
             trigger={{ trigger.platform }}
             holiday={{ states('input_boolean.mower_holiday_mode') }}
+            hibernation={{ states('input_boolean.mower_hibernation') }}
             current_placeholder={{ states('input_text.mower_scheduled_event_time') }}
-      # Skip if holiday mode is on
+      # Skip if holiday mode or hibernation is on
       - condition: state
         entity_id: input_boolean.mower_holiday_mode
+        state: "off"
+      - condition: state
+        entity_id: input_boolean.mower_hibernation
         state: "off"
       - variables:
           next_mow: >
@@ -1188,6 +1246,9 @@ automation:
         event: start
         entity_id: !secret mower_calendar
     conditions:
+      - condition: state
+        entity_id: input_boolean.mower_hibernation
+        state: "off"
       - condition: template
         value_template: >
           {{ 'mow' in trigger.calendar_event.summary | lower
@@ -1291,6 +1352,9 @@ automation:
           {{ warn > 0 and used >= warn }}
     conditions:
       - condition: state
+        entity_id: input_boolean.mower_hibernation
+        state: "off"
+      - condition: state
         entity_id: input_boolean.mower_blade_warned
         state: "off"
     actions:
@@ -1364,6 +1428,9 @@ automation:
           level: ERROR
           name: pymammotion.messaging.command_queue
     conditions:
+      - condition: state
+        entity_id: input_boolean.mower_hibernation
+        state: "off"
       - condition: template
         value_template: >
           {{ 'stale GATT handle' in (trigger.event.data.message | join(' '))
@@ -1439,3 +1506,31 @@ automation:
       - action: lawn_mower.dock
         target:
           entity_id: lawn_mower.dave_iii
+
+
+  # ---------------------------------------------------------------------------
+  # 24. TRACK HIBERNATION START
+  # Records when Hibernation is switched on, so the dashboard can show
+  # "Hibernating since ...". The helper's own last_changed resets on restart,
+  # so it can't be used for this.
+  # ---------------------------------------------------------------------------
+  - alias: "Mower - Track Hibernation Start"
+    id: mower_track_hibernation_start
+    triggers:
+      - trigger: state
+        entity_id: input_boolean.mower_hibernation
+        from: "off"
+        to: "on"
+    actions:
+      - action: system_log.write
+        data:
+          level: warning
+          message: >
+            MOWER | Hibernation | STARTED |
+            state={{ states('lawn_mower.dave_iii') }}
+            battery={{ states('sensor.dave_iii_battery') }}%
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.mower_hibernation_since
+        data:
+          datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"

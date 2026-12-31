@@ -1287,7 +1287,7 @@ automation:
       - trigger: template
         value_template: >
           {% set used = states('sensor.dave_iii_blade_used_time') | int(0) %}
-          {% set warn = states('sensor.dave_iii_blade_used_warn_time') | int(0) %}
+          {% set warn = states('sensor.dave_iii_blade_wear_warning_time') | int(0) %}
           {{ warn > 0 and used >= warn }}
     conditions:
       - condition: state
@@ -1300,7 +1300,7 @@ automation:
           message: >
             MOWER | Blade Maintenance | TRIGGERED |
             blade_used={{ states('sensor.dave_iii_blade_used_time') }}s
-            blade_warn={{ states('sensor.dave_iii_blade_used_warn_time') }}s
+            blade_warn={{ states('sensor.dave_iii_blade_wear_warning_time') }}s
       - action: input_boolean.turn_on
         target:
           entity_id: input_boolean.mower_blade_warned
@@ -1323,7 +1323,7 @@ automation:
       - trigger: template
         value_template: >
           {% set used = states('sensor.dave_iii_blade_used_time') | int(0) %}
-          {% set warn = states('sensor.dave_iii_blade_used_warn_time') | int(0) %}
+          {% set warn = states('sensor.dave_iii_blade_wear_warning_time') | int(0) %}
           {{ warn > 0 and used < (warn * 0.1) }}
     conditions:
       - condition: state

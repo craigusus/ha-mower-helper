@@ -116,7 +116,7 @@ All automated and calendar triggers check these conditions before mowing:
 | Battery | > 20% |
 | Error code | Not 1415 (Mammotion empty path error) |
 | Hibernation | `input_boolean.mower_hibernation` is off |
-| Visual positioning | Not `SIGNAL_BAD` |
+| Visual positioning | Not `signal_bad` |
 
 The **drying window** (`input_number.mower_drying_window`, default 4 h) controls how long after the last detected rain the drying/humidity checks remain active. Set to 0 to disable them entirely; set to 8 for a longer post-rain restriction on poor drying days.
 

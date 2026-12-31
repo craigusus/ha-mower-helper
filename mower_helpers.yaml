@@ -224,7 +224,7 @@ template:
           {% set no_critical_error = not is_state('sensor.dave_iii_last_error_code', '1415') %}
 
           {# --- Visual positioning --- #}
-          {% set good_visual = not is_state('sensor.dave_iii_visual_positioning_status', 'SIGNAL_BAD') %}
+          {% set good_visual = not is_state('sensor.dave_iii_visual_positioning_status', 'signal_bad') %}
 
           {# --- Hibernation (mower stored for winter) --- #}
           {% set not_hibernating = not is_state('input_boolean.mower_hibernation', 'on') %}
@@ -254,7 +254,7 @@ template:
             Hibernating{{ ' since ' ~ (hib_ts | timestamp_custom('%-d %b')) if hib_ts > 0 else '' }}
           {% elif is_state('sensor.dave_iii_last_error_code', '1415') %}
             Hardware error 1415 — check mower
-          {% elif is_state('sensor.dave_iii_visual_positioning_status', 'SIGNAL_BAD') %}
+          {% elif is_state('sensor.dave_iii_visual_positioning_status', 'signal_bad') %}
             Visual positioning error — check camera
           {% elif not after_start %}
             Outside mowing hours — starts at {{ s[0:5] }}
@@ -278,7 +278,7 @@ template:
             Battery low ({{ states('sensor.dave_iii_battery') }}%) — charging
           {% elif states('sensor.dave_iii_position_mode') | lower == 'none' %}
             OK to mow — no RTK fix (boundary tracking degraded)
-          {% elif is_state('sensor.dave_iii_visual_positioning_status', 'SIGNAL_NONE') %}
+          {% elif is_state('sensor.dave_iii_visual_positioning_status', 'signal_none') %}
             OK to mow — no visual positioning signal
           {% else %}
             OK to mow

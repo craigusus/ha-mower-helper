@@ -1421,41 +1421,41 @@ automation:
   # Rebooting the proxy clears the cache and forces fresh GATT discovery.
   # Cooldown of 10 minutes prevents repeated reboots if the error persists.
   # ---------------------------------------------------------------------------
-  - alias: "Mower - Reboot BLE Proxy on GATT Error"
-    id: mower_reboot_ble_proxy_gatt_error
-    mode: single
-    max_exceeded: silent
-    triggers:
-      - trigger: event
-        event_type: system_log_event
-        event_data:
-          level: WARNING
-          name: pymammotion.transport.ble
-      - trigger: event
-        event_type: system_log_event
-        event_data:
-          level: ERROR
-          name: pymammotion.messaging.command_queue
-    conditions:
-      - condition: state
-        entity_id: input_boolean.mower_hibernation
-        state: "off"
-      - condition: template
-        value_template: >
-          {{ 'stale GATT handle' in (trigger.event.data.message | join(' '))
-             or 'Invalid handle' in trigger.event.data.get('exception', '')
-             or 'Invalid handle' in (trigger.event.data.message | join(' ')) }}
-    actions:
-      - action: system_log.write
-        data:
-          level: warning
-          message: >
-            MOWER | BLE Proxy Reboot | TRIGGERED |
-            reason=GATT stale handle error detected
-      - action: button.press
-        target:
-          entity_id: button.bluetooth_proxy_shed_reboot_shed_proxy
-      - delay: "00:10:00"
+  # - alias: "Mower - Reboot BLE Proxy on GATT Error"
+  #   id: mower_reboot_ble_proxy_gatt_error
+  #   mode: single
+  #   max_exceeded: silent
+  #   triggers:
+  #     - trigger: event
+  #       event_type: system_log_event
+  #       event_data:
+  #         level: WARNING
+  #         name: pymammotion.transport.ble
+  #     - trigger: event
+  #       event_type: system_log_event
+  #       event_data:
+  #         level: ERROR
+  #         name: pymammotion.messaging.command_queue
+  #   conditions:
+  #     - condition: state
+  #       entity_id: input_boolean.mower_hibernation
+  #       state: "off"
+  #     - condition: template
+  #       value_template: >
+  #         {{ 'stale GATT handle' in (trigger.event.data.message | join(' '))
+  #            or 'Invalid handle' in trigger.event.data.get('exception', '')
+  #            or 'Invalid handle' in (trigger.event.data.message | join(' ')) }}
+  #   actions:
+  #     - action: system_log.write
+  #       data:
+  #         level: warning
+  #         message: >
+  #           MOWER | BLE Proxy Reboot | TRIGGERED |
+  #           reason=GATT stale handle error detected
+  #     - action: button.press
+  #       target:
+  #         entity_id: button.bluetooth_proxy_shed_reboot_shed_proxy
+  #     - delay: "00:10:00"
 
 
   # ---------------------------------------------------------------------------
